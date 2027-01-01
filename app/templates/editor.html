@@ -1,0 +1,176 @@
+{% extends "base.html" %}
+{% block heading %}Editor{% endblock %}
+{% block main_class %}wide{% endblock %}
+{% block body %}
+<div class="ed">
+  <aside class="card ed-list">
+    <h2>Saved scripts</h2>
+    <p><a class="btn secondary" href="{{ url_for('editor') }}" style="margin:0">＋ New script</a></p>
+    {% if scripts %}
+    <ul>
+      {% for slug, sc in scripts.items() %}
+      <li><a href="{{ url_for('editor', script=slug) }}"
+             class="{{ 'cur' if slug == form.slug }}">🐍 {{ sc.name }}</a></li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="muted">Nothing saved yet.</p>
+    {% endif %}
+  </aside>
+
+  <form class="card ed-main" method="post" id="edform"
+        action="{{ url_for('editor') }}#results">
+    <input type="hidden" name="slug" value="{{ form.slug }}">
+    <div class="ed-meta">
+      <div><label for="name">Name</label>
+        <input type="text" id="name" name="name" value="{{ form.name }}"
+               maxlength="60" placeholder="Needed to save"></div>
+      <div><label for="desc">Description</label>
+        <input type="text" id="desc" name="description" value="{{ form.description }}"
+               maxlength="200" placeholder="Optional"></div>
+    </div>
+    <label for="code">Code</label>
+    <textarea id="code" name="code" rows="22" spellcheck="false"
+      autocapitalize="off" autocomplete="off" wrap="off">{{ form.code }}</textarea>
+    <p class="muted">Tab indents. Press Esc then Tab to leave the box.
+      Ctrl/⌘+Enter = dry run with receipt preview, Ctrl/⌘+S = save. Scripts stop after {{ timeout }} s.</p>
+    <div class="row">
+      <button type="submit" name="action" value="run">🖨️ Run &amp; print</button>
+      <button type="submit" name="action" value="dryrun" class="secondary" id="dry">Dry run</button>
+      <button type="submit" name="action" value="save" class="secondary" id="save">💾 Save</button>
+      {% if form.slug %}
+      <button type="submit" name="action" value="delete" class="secondary danger"
+        id="del">Delete</button>
+      {% endif %}
+    </div>
+
+    {% if result %}
+    <div class="results" id="results">
+      <div class="out" aria-live="polite">
+        <p class="{{ 'okc' if result.ok else 'errc' }}"><b>{{ '✓' if result.ok else '✗' }}
+          {{ summary }}</b></p>
+        <pre>{{ result.output or '(no output)' }}</pre>
+      </div>
+
+      {% if dry %}
+        {% with pv=result.preview, partial=(not result.ok), timed_out=result.timed_out %}
+          {% include "_receipt.html" %}
+        {% endwith %}
+      {% endif %}
+    </div>
+    {% endif %}
+
+    <details>
+      <summary>What's available in scripts</summary>
+      <table class="ref">
+        <tr><td><code>printer</code> / <code>p</code></td><td>The print job (python-escpos): <code>text()</code>, <code>set()</code>, <code>image()</code>, <code>qr()</code>, <code>barcode()</code>, <code>cut()</code></td></tr>
+        <tr><td><code>wrap(text, width=48)</code></td><td>Word-wrap to the paper width</td></tr>
+        <tr><td><code>cursed(text)</code></td><td>Returns a corrupted image: <code>printer.image(cursed("HI"))</code></td></tr>
+        <tr><td><code>WIDTH_A</code>, <code>WIDTH_B</code>, <code>PAPER_DOTS</code></td><td>48 chars, 64 chars, 576 dots</td></tr>
+        <tr><td><code>Image</code>, <code>ImageDraw</code>, <code>ImageFont</code>, <code>ImageOps</code></td><td>Pillow, for drawing images</td></tr>
+        <tr><td><code>requests</code></td><td>Import it to fetch data from the internet</td></tr>
+        <tr><td><code>from presets import …</code></td><td>Reuse built-in presets, e.g. <code>presets.dinner.PROMPTS</code></td></tr>
+      </table>
+    </details>
+  </form>
+</div>
+
+<style>
+  .ed { display:grid; gap:1rem; grid-template-columns: 14rem minmax(0,1fr); align-items:start; }
+  @media (max-width: 900px) { .ed { grid-template-columns: 1fr; } }
+  .ed-list ul { list-style:none; padding:0; margin:.5rem 0 0; }
+  .ed-list li a { display:block; padding:.35rem .5rem; border-radius:6px;
+                  text-decoration:none; color:var(--fg); overflow-wrap:anywhere; }
+  .ed-list li a:hover { background:var(--bg); }
+  .ed-list li a.cur { background:var(--bg); font-weight:600; }
+  .ed-meta { display:grid; gap:0 1rem; grid-template-columns: 1fr 2fr; }
+  @media (max-width: 600px) { .ed-meta { grid-template-columns: 1fr; } }
+  #code { font: 13.5px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+          tab-size:4; white-space:pre; overflow:auto; resize:vertical; min-height:16rem; }
+  .results { display:flex; flex-wrap:wrap; gap:1rem; align-items:flex-start; margin-top:1rem; }
+  .results .out { flex:1 1 18rem; min-width:0; }
+  .out pre { background:var(--bg); border:1px solid var(--line); border-radius:6px;
+             padding:.75rem; overflow:auto; max-height:24rem; white-space:pre-wrap;
+             font: 13px/1.45 ui-monospace, Menlo, Consolas, monospace; }
+  .okc { color:var(--ok); } .errc { color:var(--err); }
+  .danger { color:var(--err); border-color:var(--err); }
+  details { margin-top:1rem; } summary { cursor:pointer; font-weight:600; }
+  .ref { border-collapse:collapse; margin-top:.5rem; font-size:.9rem; }
+  .ref td { border-top:1px solid var(--line); padding:.4rem .6rem .4rem 0; vertical-align:top; }
+  .ref td:first-child { white-space:nowrap; }
+  @media (max-width: 600px) { .ref td:first-child { white-space:normal; } }
+</style>
+<script>
+  (function () {
+    var ta = document.getElementById("code");
+    var form = document.getElementById("edform");
+    var escaped = false;
+    function submitAs(btnId) { var b = document.getElementById(btnId); if (b) form.requestSubmit(b); }
+    ta.addEventListener("keydown", function (e) {
+      if (e.key === "Escape") { escaped = true; return; }
+      if (e.key === "Tab" && !escaped && !e.shiftKey) {
+        e.preventDefault();
+        var s = ta.selectionStart, en = ta.selectionEnd;
+        ta.setRangeText("    ", s, en, "end");
+        return;
+      }
+      escaped = false;
+    });
+    document.addEventListener("keydown", function (e) {
+      var mod = e.ctrlKey || e.metaKey;
+      if (mod && e.key === "Enter") { e.preventDefault(); submitAs("dry"); }
+      if (mod && (e.key === "s" || e.key === "S")) { e.preventDefault(); submitAs("save"); }
+    });
+    var del = document.getElementById("del");
+    if (del) del.addEventListener("click", function (e) {
+      if (!confirm("Delete this script? This can't be undone.")) e.preventDefault();
+    });
+  })();
+</script>
+<style>
+  /* Line numbers for the code box */
+  .ln-wrap { display:flex; align-items:stretch; border:1px solid var(--line);
+             border-radius:6px; background:var(--bg); overflow:hidden; }
+  .ln-gutter { position:relative; flex:0 0 auto; overflow:hidden; user-select:none;
+               color:var(--muted); background:var(--card); border-right:1px solid var(--line);
+               font: 13.5px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  .ln-nums { position:absolute; top:0; right:0; margin:0; padding:.5rem .6rem 0 0;
+             text-align:right; white-space:pre; font:inherit; }
+  .ln-wrap #code { flex:1; min-width:0; border:0; border-radius:0; margin:0; }
+</style>
+<script>
+  (function () {
+    var ta = document.getElementById("code");
+    if (!ta || ta.dataset.lines) return;
+    ta.dataset.lines = "1";
+    var wrap = document.createElement("div");
+    var gutter = document.createElement("div");
+    var nums = document.createElement("div");
+    wrap.className = "ln-wrap";
+    gutter.className = "ln-gutter";
+    nums.className = "ln-nums";
+    gutter.setAttribute("aria-hidden", "true");
+    gutter.appendChild(nums);
+    ta.parentNode.insertBefore(wrap, ta);
+    wrap.appendChild(gutter);
+    wrap.appendChild(ta);
+    var shown = 0;
+    function sync() { nums.style.transform = "translateY(" + (-ta.scrollTop) + "px)"; }
+    function update() {
+      var n = ta.value.split("\n").length;
+      if (n !== shown) {
+        var s = "";
+        for (var i = 1; i <= n; i++) s += i + "\n";
+        nums.textContent = s;
+        gutter.style.width = "calc(" + Math.max(2, String(n).length) + "ch + 1.35rem)";
+        shown = n;
+      }
+      sync();
+    }
+    ta.addEventListener("input", update);
+    ta.addEventListener("scroll", sync);
+    update();
+  })();
+</script>
+
+{% endblock %}

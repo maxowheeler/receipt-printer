@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block heading %}Dashboard{% endblock %}
+{% block body %}
+<div class="grid">
+  <div class="card">
+    <h2>Printer</h2>
+    <p><span class="dot {{ 'ok' if status.ok else ('bad' if status.ok is false else '') }}"
+         style="display:inline-block"></span>
+       {{ status.msg }}</p>
+    <p class="muted">Last checked:
+      {{ status.checked.strftime('%I:%M:%S %p') if status.checked else 'never' }}</p>
+    <form method="post" action="{{ url_for('status_check') }}">
+      <input type="hidden" name="next" value="{{ url_for('dashboard') }}">
+      <button class="secondary" type="submit">Check now</button></form>
+  </div>
+  <div class="card">
+    <h2>Next scheduled print</h2>
+    {% if upcoming %}
+      {% for when, sid, s, info in upcoming %}
+        <p style="margin:.25rem 0">{{ info[1] }} <b>{{ s.name }}</b><br>
+          <span class="muted">{{ fmt_when(when) }}</span></p>
+      {% endfor %}
+    {% else %}
+      <p class="muted">Nothing scheduled.</p>
+    {% endif %}
+    <a href="{{ url_for('schedules') }}">All schedules</a>
+  </div>
+  <div class="card">
+    <h2>Recent prints</h2>
+    {% if recent %}
+      {% for e in recent %}
+        <p style="margin:.25rem 0"><span style="color:var({{ '--ok' if e.ok else '--err' }})">{{ '✓' if e.ok else '✗' }}</span>
+          <a href="{{ url_for('history_entry', eid=e.id) }}">{{ e.name }}</a><br>
+          <span class="muted">{{ fmt_ts(e.time) }} · {{ e.source }}</span></p>
+      {% endfor %}
+    {% else %}
+      <p class="muted">Nothing printed yet.</p>
+    {% endif %}
+    <a href="{{ url_for('history_page') }}">All history</a>
+  </div>
+</div>
+
+<div class="card">
+  <h2>Favorites</h2>
+  {% if favorites %}
+  <div class="row">
+    {% for f in favorites %}
+      {% if f.quick %}
+      <form method="post" action="{{ f.quick }}">
+        <input type="hidden" name="next" value="{{ url_for('dashboard') }}">
+        <button type="submit">{{ f.icon }} {{ f.label }}</button></form>
+      {% else %}
+      <a class="btn" href="{{ f.open }}">{{ f.icon }} {{ f.label }}…</a>
+      {% endif %}
+    {% endfor %}
+  </div>
+  <p class="muted">One click prints with default options. Star presets or your
+    own scripts on the <a href="{{ url_for('presets_page') }}">Presets</a> page to add them here.</p>
+  {% else %}
+  <p class="muted">No favorites yet. Star some on the
+    <a href="{{ url_for('presets_page') }}">Presets</a> page.</p>
+  {% endif %}
+</div>
+{% endblock %}

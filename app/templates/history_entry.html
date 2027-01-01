@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block heading %}{{ e.name }}{% endblock %}
+{% block body %}
+<p><a href="{{ url_for('history_page') }}">← History</a></p>
+<div class="card">
+  <dl class="meta">
+    <dt>Result</dt><dd class="{{ 'okc' if e.ok else 'errc' }}">{{ '✓ Worked' if e.ok else '✗ Failed' }}</dd>
+    <dt>When</dt><dd>{{ fmt_ts(e.time) }}</dd>
+    <dt>From</dt><dd>{{ e.source }}</dd>
+    <dt>Details</dt><dd>{{ e.message }}</dd>
+  </dl>
+  {% if has_job %}
+  <form method="post" action="{{ url_for('history_reprint', eid=e.id) }}">
+    <input type="hidden" name="next" value="{{ url_for('history_entry', eid=e.id) }}">
+    <button type="submit">🖨️ Reprint</button></form>
+  {% elif e.bytes %}
+  <p class="muted">This print's data is no longer kept, so it can't be previewed or reprinted.</p>
+  {% endif %}
+</div>
+{% if pv %}
+<div id="results">
+  {% with partial=false, timed_out=false %}{% include "_receipt.html" %}{% endwith %}
+</div>
+{% endif %}
+<style>
+  .meta { display:grid; grid-template-columns:auto 1fr; gap:.3rem 1rem; margin:0 0 .25rem; }
+  .meta dt { color:var(--muted); } .meta dd { margin:0; overflow-wrap:anywhere; }
+</style>
+{% endblock %}

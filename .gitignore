@@ -1,0 +1,8 @@
+# Secrets and personal data: backed up on the Mac, not on GitHub
+.env
+data/
+# Build leftovers and manual backups
+__pycache__/
+*.pyc
+*.bak
+.DS_Store

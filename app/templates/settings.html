@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block heading %}Settings{% endblock %}
+{% block body %}
+<form class="card" method="post">
+  <h2>Printer</h2>
+  <label for="host">Printer IP or hostname</label>
+  <input type="text" id="host" name="printer_host" value="{{ s.printer_host }}"
+         placeholder="192.168.1.50" style="max-width:20rem">
+  <label for="port">Port</label>
+  <input type="number" id="port" name="printer_port" value="{{ s.printer_port }}"
+         min="1" max="65535" style="max-width:8rem">
+  <p class="muted">9100 is the standard raw printing port.</p>
+  <button type="submit">Save</button>
+</form>
+<div class="card">
+  <h2>Test</h2>
+  <p class="muted">{{ status.msg }}</p>
+  <div class="row">
+    <form method="post" action="{{ url_for('status_check') }}">
+      <input type="hidden" name="next" value="{{ url_for('settings_page') }}">
+      <button class="secondary" type="submit">Test connection</button></form>
+    <form method="post" action="{{ url_for('test_print') }}">
+      <button type="submit">Test print</button></form>
+  </div>
+</div>
+{% endblock %}

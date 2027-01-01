@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block heading %}Presets{% endblock %}
+{% block body %}
+<div class="grid">
+  {% for key, p in presets.items() %}
+  <div class="card">
+    <div class="row" style="justify-content:space-between">
+      <h2>{{ p.META.icon }} {{ p.META.name }}</h2>
+      <form method="post" action="{{ url_for('preset_favorite', key=key) }}">
+        <input type="hidden" name="next" value="{{ url_for('presets_page') }}">
+        <button class="star" type="submit"
+          aria-label="{{ 'Remove from' if key in favs else 'Add to' }} favorites"
+          title="{{ 'Remove from' if key in favs else 'Add to' }} favorites">
+          {{ '★' if key in favs else '☆' }}</button></form>
+    </div>
+    <p class="muted">{{ p.META.description }}</p>
+    <a class="btn" href="{{ url_for('preset_detail', key=key) }}">Open</a>
+  </div>
+  {% endfor %}
+</div>
+
+<h2 style="margin-top:1.5rem">My scripts</h2>
+{% if scripts %}
+<div class="grid">
+  {% for slug, sc in scripts.items() %}
+  {% set fk = 'script:' ~ slug %}
+  <div class="card">
+    <div class="row" style="justify-content:space-between">
+      <h2>🐍 {{ sc.name }}</h2>
+      <form method="post" action="{{ url_for('script_favorite', slug=slug) }}">
+        <input type="hidden" name="next" value="{{ url_for('presets_page') }}">
+        <button class="star" type="submit"
+          aria-label="{{ 'Remove from' if fk in favs else 'Add to' }} favorites"
+          title="{{ 'Remove from' if fk in favs else 'Add to' }} favorites">
+          {{ '★' if fk in favs else '☆' }}</button></form>
+    </div>
+    <p class="muted">{{ sc.description or 'Custom script' }}</p>
+    <div class="row">
+      <form method="post" action="{{ url_for('script_run', slug=slug) }}">
+        <input type="hidden" name="next" value="{{ url_for('presets_page') }}">
+        <button type="submit">🖨️ Print</button></form>
+      <a class="btn secondary" href="{{ url_for('editor', script=slug) }}">Edit</a>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="card"><p class="muted">Scripts you save in the
+  <a href="{{ url_for('editor') }}">Editor</a> show up here.</p></div>
+{% endif %}
+{% endblock %}

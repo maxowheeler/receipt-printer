@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block heading %}{{ 'New schedule' if sid == 'new' else 'Edit schedule' }}{% endblock %}
+{% block body %}
+<p><a href="{{ url_for('schedules') }}">← Schedules</a></p>
+<form class="card" method="post"
+      action="{{ (url_for('schedule_new') if sid == 'new' else url_for('schedule_edit', sid=sid)) }}#results">
+  <input type="hidden" name="target" value="{{ s.target }}">
+  <p><b>Prints:</b> {{ icon }} {{ label }}
+    {% if not exists %}<span class="errc">— this no longer exists</span>{% endif %}
+    {% if is_script and exists %}
+      · <a href="{{ url_for('editor', script=script_slug) }}">edit script</a>{% endif %}</p>
+
+  <label for="name">Name</label>
+  <input type="text" id="name" name="name" value="{{ s.name or '' }}" maxlength="60"
+         placeholder="{{ label }}" style="max-width:24rem">
+
+  <fieldset class="days">
+    <legend>Days</legend>
+    <div class="row daybox">
+      {% for d in day_names %}
+      <label class="day"><input type="checkbox" name="days" value="{{ loop.index0 }}"
+        {{ 'checked' if loop.index0 in (s.days or []) }}> {{ d }}</label>
+      {% endfor %}
+    </div>
+    <div class="row quick">
+      <button type="button" class="secondary small" data-days="0,1,2,3,4,5,6">Every day</button>
+      <button type="button" class="secondary small" data-days="0,1,2,3,4">Weekdays</button>
+      <button type="button" class="secondary small" data-days="5,6">Weekends</button>
+    </div>
+  </fieldset>
+
+  <label for="times">Times</label>
+  <input type="text" id="times" name="times" value="{{ times }}" style="max-width:24rem"
+         placeholder="06:30" inputmode="numeric" autocomplete="off">
+  <p class="muted">24-hour time. Separate more than one with commas, e.g. <code>06:30, 17:45</code>.</p>
+
+  <label class="chk"><input type="checkbox" name="enabled"
+    {{ 'checked' if s.enabled }}> On</label>
+
+  {% if preset and preset.META.params %}
+  <h2 style="margin-top:1.25rem">Options</h2>
+  {% include "_params.html" %}
+  {% endif %}
+
+  <div class="row">
+    <button type="submit" name="action" value="save">💾 Save</button>
+    <button type="submit" name="action" value="dryrun" class="secondary" formnovalidate>Dry run</button>
+  </div>
+  <p class="muted">Dry run previews the receipt without printing or saving.
+    {% if is_script %}Scripts use their saved code.{% endif %}</p>
+</form>
+<div id="results">
+  {% with partial=partial, timed_out=false %}{% include "_receipt.html" %}{% endwith %}
+</div>
+<style>
+  .days { border:0; padding:0; margin:.75rem 0 0; }
+  .days legend { font-weight:600; margin-bottom:.25rem; }
+  .day { display:flex; gap:.35rem; align-items:center; font-weight:400; margin:0;
+         padding:.3rem .6rem; border:1px solid var(--line); border-radius:6px; cursor:pointer; }
+  .day:has(input:checked) { border-color:var(--accent); }
+  .quick button.small { margin-top:.5rem; padding:.25rem .6rem; font-size:.85rem; }
+  .chk { display:flex; gap:.5rem; align-items:center; }
+  .errc { color:var(--err); }
+</style>
+<script>
+  document.querySelectorAll(".quick [data-days]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var want = b.dataset.days.split(",");
+      document.querySelectorAll(".daybox input").forEach(function (c) {
+        c.checked = want.indexOf(c.value) !== -1;
+      });
+    });
+  });
+</script>
+{% endblock %}

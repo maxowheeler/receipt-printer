@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block heading %}Schedules{% endblock %}
+{% block body %}
+<div class="row" style="justify-content:space-between;margin-bottom:1rem">
+  <p class="muted" style="margin:0">Times are Central ({{ now.strftime('%I:%M %p').lstrip('0') }} now).</p>
+  <a class="btn" href="{{ url_for('schedule_new') }}" style="margin:0">＋ New schedule</a>
+</div>
+
+{% if rows %}
+<div class="slist">
+  {% for r in rows %}
+  <div class="card sched {{ 'off' if not r.s.enabled }}" id="s-{{ r.id }}">
+    <div class="shead">
+      <h2>{{ r.icon }} {{ r.s.name }}</h2>
+      <form method="post" action="{{ url_for('schedule_toggle', sid=r.id) }}">
+        <button type="submit" class="pill {{ 'on' if r.s.enabled }}" role="switch"
+          aria-checked="{{ 'true' if r.s.enabled else 'false' }}"
+          aria-label="{{ 'Pause' if r.s.enabled else 'Turn on' }} {{ r.s.name }}">
+          {{ 'On' if r.s.enabled else 'Paused' }}</button></form>
+    </div>
+    <dl>
+      <dt>Prints</dt><dd>{{ r.label }}{% if not r.exists %} <span class="errc">(missing)</span>{% endif %}</dd>
+      <dt>When</dt><dd>{{ r.when }}</dd>
+      <dt>Next</dt><dd>{{ r.next_txt if r.s.enabled else 'Paused' }}</dd>
+      <dt>Last</dt><dd>
+        {% if r.s.last_run %}
+          <span class="{{ 'okc' if r.s.last_ok else 'errc' }}">{{ '✓' if r.s.last_ok else '✗' }}</span>
+          {{ r.s.last_run.replace('T', ' ')[:16] }}
+          <span class="muted">— {{ r.s.last_msg }}</span>
+        {% else %}<span class="muted">Never run</span>{% endif %}</dd>
+    </dl>
+    <div class="row">
+      <a class="btn secondary" href="{{ url_for('schedule_edit', sid=r.id) }}">Edit</a>
+      <form method="post" action="{{ url_for('schedule_run', sid=r.id) }}">
+        <input type="hidden" name="next" value="{{ url_for('schedules') }}#s-{{ r.id }}">
+        <button type="submit" class="secondary">🖨️ Run now</button></form>
+      <form method="post" action="{{ url_for('schedule_delete', sid=r.id) }}" class="del">
+        <button type="submit" class="secondary danger">Delete</button></form>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="card"><p class="muted">No schedules yet.
+  <a href="{{ url_for('schedule_new') }}">Make one</a> to print something automatically.</p></div>
+{% endif %}
+
+<style>
+  .slist { display:grid; gap:1rem; grid-template-columns:repeat(auto-fill, minmax(20rem, 1fr)); }
+  @media (max-width: 420px) { .slist { grid-template-columns:1fr; } }
+  .sched { margin:0; }
+  .sched.off { opacity:.65; }
+  .shead { display:flex; justify-content:space-between; align-items:flex-start; gap:.5rem; }
+  .shead h2 { overflow-wrap:anywhere; }
+  .shead form, .sched .row form { margin:0; }
+  dl { display:grid; grid-template-columns:auto 1fr; gap:.2rem .75rem; margin:.5rem 0; font-size:.92rem; }
+  dt { color:var(--muted); } dd { margin:0; overflow-wrap:anywhere; }
+  .pill { margin:0; padding:.2rem .7rem; border-radius:999px; font-size:.85rem;
+          background:transparent; color:var(--muted); border:1px solid var(--line); }
+  .pill.on { background:var(--ok); color:#fff; border-color:var(--ok); }
+  .okc { color:var(--ok); } .errc { color:var(--err); }
+  .danger { color:var(--err); border-color:var(--err); }
+</style>
+<script>
+  document.querySelectorAll("form.del").forEach(function (f) {
+    f.addEventListener("submit", function (e) {
+      if (!confirm("Delete this schedule?")) e.preventDefault();
+    });
+  });
+</script>
+{% endblock %}

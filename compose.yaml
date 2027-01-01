@@ -1,0 +1,23 @@
+services:
+  receipt-printer:
+    build: .
+    container_name: receipt-printer
+    restart: unless-stopped
+    environment:
+      - TZ=America/Chicago
+      - APP_PASSWORD=${APP_PASSWORD:?set APP_PASSWORD in .env}
+      - SECRET_KEY=${SECRET_KEY:?set SECRET_KEY in .env}
+    volumes:
+      - ./data:/data
+    # No published port: Nginx Proxy Manager reaches this container on
+    # proxy_default at receipt-printer:8366. For direct access while
+    # troubleshooting, uncomment:
+    # Note that this was uncommented to make it directly available for
+    # phones
+    ports:
+      - "8366:8366"
+    networks:
+      - proxy_default
+networks:
+  proxy_default:
+    external: true

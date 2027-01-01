@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% block heading %}History{% endblock %}
+{% block body %}
+<div class="row" style="justify-content:space-between;margin-bottom:1rem">
+  <nav class="row tabs" aria-label="Filter">
+    <a class="btn {{ 'secondary' if failures }}" href="{{ url_for('history_page') }}"
+       {{ 'aria-current=page' if not failures }}>All</a>
+    <a class="btn {{ 'secondary' if not failures }}" href="{{ url_for('history_page', show='failures') }}"
+       {{ 'aria-current=page' if failures }}>Failures</a>
+  </nav>
+  {% if total and not failures %}
+  <form method="post" action="{{ url_for('history_clear') }}" id="clear">
+    <button type="submit" class="secondary danger">Clear history</button></form>
+  {% endif %}
+</div>
+
+{% if entries %}
+<div class="card hist">
+  <table>
+    <thead><tr><th scope="col"><span class="sr">Result</span></th><th scope="col">When</th>
+      <th scope="col">What</th><th scope="col">From</th><th scope="col">Details</th>
+      <th scope="col"><span class="sr">Actions</span></th></tr></thead>
+    <tbody>
+    {% for e in entries %}
+      <tr>
+        <td class="c-ok"><span class="{{ 'okc' if e.ok else 'errc' }}" title="{{ 'Worked' if e.ok else 'Failed' }}">
+          {{ '✓' if e.ok else '✗' }}</span><span class="sr">{{ 'Worked' if e.ok else 'Failed' }}</span></td>
+        <td class="nowrap c-when">{{ fmt_ts(e.time) }}</td>
+        <td class="c-what"><a href="{{ url_for('history_entry', eid=e.id) }}">{{ e.name }}</a></td>
+        <td class="c-src"><span class="tag">{{ e.source }}</span></td>
+        <td class="msg c-msg">{{ e.message }}</td>
+        <td class="nowrap c-act">
+          {% if e.has_job %}
+          <form method="post" action="{{ url_for('history_reprint', eid=e.id) }}">
+            <input type="hidden" name="next" value="{{ request.full_path }}">
+            <button type="submit" class="secondary small" aria-label="Reprint {{ e.name }}">Reprint</button></form>
+          {% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% if pages > 1 %}
+<nav class="row" aria-label="Pages" style="justify-content:center">
+  {% if page > 1 %}<a class="btn secondary" href="{{ url_for('history_page', page=page-1, show='failures' if failures else None) }}">← Newer</a>{% endif %}
+  <span class="muted">Page {{ page }} of {{ pages }}</span>
+  {% if page < pages %}<a class="btn secondary" href="{{ url_for('history_page', page=page+1, show='failures' if failures else None) }}">Older →</a>{% endif %}
+</nav>
+{% endif %}
+<p class="muted">Keeps the last 1,000 entries. The newest 200 can be previewed and reprinted.</p>
+{% else %}
+<div class="card"><p class="muted">{{ 'No failures. 🎉' if failures else 'Nothing printed yet.' }}</p></div>
+{% endif %}
+
+<style>
+  .tabs .btn { margin:0; }
+  .hist { padding:0; overflow-x:auto; }
+  .hist table { width:100%; border-collapse:collapse; font-size:.92rem; }
+  .hist th { text-align:left; font-weight:600; color:var(--muted); padding:.6rem .75rem;
+             border-bottom:1px solid var(--line); }
+  .hist td { padding:.5rem .75rem; border-bottom:1px solid var(--line); vertical-align:top; }
+  .hist tr:last-child td { border-bottom:0; }
+  .hist form { margin:0; }
+  .nowrap { white-space:nowrap; }
+  .msg { color:var(--muted); overflow-wrap:anywhere; min-width:12rem; }
+  .tag { font-size:.8rem; padding:.1rem .45rem; border:1px solid var(--line); border-radius:999px; white-space:nowrap; }
+  button.small { margin:0; padding:.2rem .6rem; font-size:.85rem; }
+  .okc { color:var(--ok); } .errc { color:var(--err); }
+  .danger { color:var(--err); border-color:var(--err); }
+  .sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+  @media (max-width: 700px) {
+    .hist thead { display:none; }
+    .hist tr { display:grid; grid-template-columns:auto auto 1fr auto; gap:.2rem .5rem;
+               align-items:center; padding:.6rem .75rem; border-bottom:1px solid var(--line);
+               grid-template-areas:"ok what what act" ". when src src" ". msg msg msg"; }
+    .hist tr:last-child { border-bottom:0; }
+    .hist td { padding:0; border:0; }
+    .c-ok { grid-area:ok; } .c-what { grid-area:what; font-weight:600; overflow-wrap:anywhere; }
+    .c-act { grid-area:act; } .c-when { grid-area:when; color:var(--muted); font-size:.85rem; }
+    .c-src { grid-area:src; } .c-msg { grid-area:msg; min-width:0; font-size:.85rem; }
+  }
+</style>
+<script>
+  var c = document.getElementById("clear");
+  if (c) c.addEventListener("submit", function (e) {
+    if (!confirm("Clear all print history? This can't be undone.")) e.preventDefault();
+  });
+</script>
+{% endblock %}

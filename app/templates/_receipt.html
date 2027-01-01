@@ -1,0 +1,85 @@
+{# Receipt preview. Expects: pv (preview dict or None), partial (bool), timed_out (bool). #}
+{% if pv %}
+<section class="receipt real" aria-label="Receipt preview">
+  <div class="rhead">
+    <b>Receipt preview</b>
+    <label class="rsize"><input type="checkbox" class="realsize" checked> Approximate real size</label>
+  </div>
+  {% if pv.error %}<p class="errc">{{ pv.error }}</p>{% endif %}
+  {% if partial and pv.images %}
+    <p class="muted">Showing what printed before the script stopped.</p>
+  {% endif %}
+  {% for src in pv.images %}
+    <div class="slip"><img src="{{ src }}" alt="Simulated receipt {{ loop.index }}"></div>
+    {% if pv.cut_after[loop.index0] %}
+      <div class="cutline" aria-hidden="true"><span>✂ cut</span></div>
+    {% else %}
+      <p class="muted tail">Not cut. The paper stays in the printer.</p>
+    {% endif %}
+  {% else %}
+    {% if not pv.error %}<p class="muted">Nothing visible would print.</p>{% endif %}
+  {% endfor %}
+  {% if pv.warnings %}
+  <ul class="warns">
+    {% for w in pv.warnings %}<li>⚠ {{ w }}</li>{% endfor %}
+  </ul>
+  {% endif %}
+</section>
+{% elif timed_out %}
+<section class="receipt"><p class="muted">No preview: the script was stopped before it finished.</p></section>
+{% endif %}
+
+<style>
+  .receipt { flex:0 1 640px; min-width:0; max-width:100%; }
+  .rhead { display:flex; flex-wrap:wrap; gap:.5rem 1rem; align-items:center;
+           justify-content:space-between; margin-bottom:.5rem; }
+  .rsize { font-weight:400; margin:0; display:flex; gap:.4rem; align-items:center; font-size:.9rem; }
+
+  /* The paper: always white with black print, even in dark mode.
+     Torn edges are zigzag strips above and below; drop-shadow follows
+     the teeth, unlike box-shadow. */
+  .slip { --tooth:7px; position:relative; background:#fff; padding:16px 20px;
+          width:616px; max-width:100%; margin:var(--tooth) 0;
+          filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.3)) drop-shadow(0 4px 8px rgba(0,0,0,.08)); }
+  .slip::before, .slip::after { content:""; position:absolute; left:0; right:0;
+          height:var(--tooth); background-repeat:repeat-x;
+          background-size:calc(var(--tooth) * 2) var(--tooth); }
+  .slip::before { bottom:100%;
+          background-image:conic-gradient(from 135deg at 50% 0, #fff 90deg, #0000 0); }
+  .slip::after { top:100%;
+          background-image:conic-gradient(from -45deg at 50% 100%, #fff 90deg, #0000 0); }
+  .slip img { display:block; width:100%; height:auto; image-rendering:pixelated; }
+  .receipt.real .slip { --tooth:5px; width:80mm; padding:2mm 4mm; }
+  .receipt.real .slip img { image-rendering:auto; }
+  .receipt.real .rhead { max-width:28rem; }
+
+  .cutline { display:flex; align-items:center; gap:.5rem; width:616px; max-width:100%;
+             margin:.75rem 0 1rem; color:var(--muted); font-size:.85rem; }
+  .receipt.real .cutline { width:80mm; }
+  .cutline::before, .cutline::after { content:""; flex:1; border-top:2px dashed var(--line); }
+  .tail { margin:.75rem 0 1rem; }
+  .warns { padding-left:1.1rem; margin:.5rem 0 0; color:var(--warn); font-size:.9rem; }
+  .warns li { list-style:none; margin-left:-1.1rem; }
+  .okc { color:var(--ok); } .errc { color:var(--err); }
+</style>
+<script>
+  // Real size is the default; turning it off is remembered in this browser.
+  if (!window.__applyRealsize) {
+    window.__applyRealsize = function (root) {
+      var on = localStorage.getItem("realsize") !== "0";
+      (root || document).querySelectorAll(".receipt").forEach(function (sec) {
+        sec.classList.toggle("real", on);
+        var box = sec.querySelector(".realsize");
+        if (box) box.checked = on;
+      });
+    };
+    document.addEventListener("change", function (e) {
+      var box = e.target;
+      if (box && box.classList && box.classList.contains("realsize")) {
+        localStorage.setItem("realsize", box.checked ? "1" : "0");
+        window.__applyRealsize();
+      }
+    });
+  }
+  window.__applyRealsize();
+</script>

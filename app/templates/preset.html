@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+{% block heading %}{{ preset.META.icon }} {{ preset.META.name }}{% endblock %}
+{% block main_class %}wide{% endblock %}
+{% block body %}
+<p><a href="{{ url_for('presets_page') }}">← All presets</a></p>
+<div class="pgrid">
+<form class="card" method="post" enctype="multipart/form-data" id="pform"
+      action="{{ url_for('preset_detail', key=key) }}#results"
+      {% if preset.META.live_preview %}data-live="{{ url_for('preset_preview', key=key) }}"{% endif %}>
+  <p class="muted">{{ preset.META.description }}</p>
+  {% include "_params.html" %}
+  <div class="row">
+    <button type="submit" name="action" value="print">🖨️ Print</button>
+    <button type="submit" name="action" value="dryrun" class="secondary">Dry run</button>
+    <button type="submit" name="action" value="edit" class="secondary" formnovalidate
+      title="Open an editable copy of this preset's code in the Editor">✏️ Edit code</button>
+  </div>
+  {% if preset.META.live_preview %}
+  <p class="muted">The preview updates as you change settings; nothing prints until you
+    press Print. Edit code opens a copy in the Editor with these settings.</p>
+  <p class="muted" id="livestatus" aria-live="polite"></p>
+  {% else %}
+  <p class="muted">Dry run previews the receipt without printing. Edit code opens
+    a copy in the Editor with these options filled in.</p>
+  {% endif %}
+</form>
+<div id="results">
+  {% with partial=false, timed_out=false %}{% include "_receipt.html" %}{% endwith %}
+  {% if not pv %}<p class="muted pempty">{{ 'The preview will appear here.' if preset.META.live_preview
+     else 'Press Dry run to preview the receipt here.' }}</p>{% endif %}
+</div>
+</div>
+<script>
+  (function () {
+    var form = document.getElementById("pform");
+    // slider readouts (all presets)
+    form.querySelectorAll("input[type=range]").forEach(function (r) {
+      var out = document.getElementById(r.id + "_out");
+      r.addEventListener("input", function () { if (out) out.textContent = r.value + (r.dataset.unit || ""); });
+      r.addEventListener("dblclick", function () {        // double-click resets
+        r.value = r.dataset.default; r.dispatchEvent(new Event("input"));
+        r.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+    });
+
+    var url = form.dataset.live;
+    if (!url) return;
+    var results = document.getElementById("results");
+    var status = document.getElementById("livestatus");
+    var timer = null, ctrl = null, seq = 0;
+
+    function hasImage() {
+      var ok = true;
+      form.querySelectorAll("[data-image-id]").forEach(function (h) {
+        var file = form.querySelector('input[type=file][name="' + h.name + '__file"]');
+        var url = form.querySelector('[data-image-url][name="' + h.name + '__url"]');
+        if (!h.value && !(file && file.files.length) && !(url && url.value.trim())) ok = false;
+      });
+      return ok;
+    }
+
+    function preview() {
+      if (!hasImage()) { status.textContent = "Choose an image to see a preview."; return; }
+      if (ctrl) ctrl.abort();
+      ctrl = new AbortController();
+      var mine = ++seq;
+      var fetching = Array.prototype.some.call(form.querySelectorAll("[data-image-url]"),
+        function (u) { return u.value.trim(); });
+      status.textContent = fetching ? "Downloading image…" : "Rendering…";
+      results.setAttribute("aria-busy", "true");
+      fetch(url, { method: "POST", body: new FormData(form), signal: ctrl.signal,
+                   headers: { "X-Requested-With": "fetch" }, credentials: "same-origin" })
+        .then(function (r) {
+          if (r.redirected || r.url.indexOf("/login") !== -1) throw new Error("Logged out. Reload the page.");
+          return r.json();
+        })
+        .then(function (d) {
+          if (mine !== seq) return;
+          Object.keys(d.uploads || {}).forEach(function (k) {   // file is stored now
+            var h = form.querySelector('[data-image-id][name="' + k + '"]');
+            var f = form.querySelector('input[type=file][name="' + k + '__file"]');
+            var n = h && h.parentNode.querySelector("[data-image-name]");
+            if (h) h.value = d.uploads[k][0];
+            var u = form.querySelector('[data-image-url][name="' + k + '__url"]');
+            if (f) f.value = "";
+            if (u) u.value = "";
+            if (n) n.textContent = "Using: " + d.uploads[k][1];
+          });
+          if (d.error) { status.textContent = "⚠ " + d.error; return; }
+          results.innerHTML = d.html;
+          if (window.__applyRealsize) window.__applyRealsize(results);
+          status.textContent = d.message || "";
+        })
+        .catch(function (e) {
+          if (e.name !== "AbortError" && mine === seq) status.textContent = "⚠ " + e.message;
+        })
+        .finally(function () { if (mine === seq) results.removeAttribute("aria-busy"); });
+    }
+
+    // Image address: Enter or Load fetches it (Enter must never submit = print).
+    form.querySelectorAll("[data-image-url]").forEach(function (u) {
+      u.addEventListener("keydown", function (e) {
+        if (e.key === "Enter") { e.preventDefault(); if (u.value.trim()) preview(); }
+      });
+      var btn = u.parentNode.querySelector("[data-url-load]");
+      if (btn) btn.addEventListener("click", function () {
+        if (u.value.trim()) preview(); else u.focus();
+      });
+    });
+
+    form.addEventListener("change", function (e) {
+      if (e.target.classList.contains("realsize")) return;
+      if (e.target.matches("[data-image-url]")) return;     // wait for Enter / Load
+      clearTimeout(timer);
+      timer = setTimeout(preview, e.target.type === "file" ? 0 : 120);
+    });
+    // Stored image + no preview yet (e.g. after reload): render once.
+    if (hasImage() && !results.querySelector(".slip")) preview();
+    else if (!hasImage()) status.textContent = "Choose an image to see a preview.";
+  })();
+</script>
+<style>
+  #results[aria-busy=true] .slip { opacity:.55; transition:opacity .15s; }
+  .pgrid { display:grid; gap:1.25rem; grid-template-columns:minmax(0, 1fr); align-items:start; }
+  .pgrid > form { margin:0; }
+  .pempty { margin:.5rem 0; }
+  /* Large screens: settings on the left, receipt on the right, staying in
+     view while you scroll the settings. */
+  @media (min-width: 1150px) {
+    .pgrid { grid-template-columns:minmax(24rem, 34rem) minmax(0, 1fr); }
+    #results { position:sticky; top:1rem; max-height:calc(100vh - 2rem); overflow:auto;
+               padding:0 .5rem .5rem; }
+  }
+</style>
+{% endblock %}
